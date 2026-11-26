@@ -1,0 +1,72 @@
+{
+  "name": "moldesv2",
+  "productName": "Moldes V2",
+  "version": "1.0.0",
+  "description": "Crea moldes para velas a partir de modelos 3D (STL/OBJ), listos para imprimir.",
+  "author": "alucardmex",
+  "license": "UNLICENSED",
+  "main": "main.js",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/alucardmex/moldesv2.git"
+  },
+  "scripts": {
+    "vendor": "node scripts/vendor.js",
+    "start": "npm run vendor && electron .",
+    "dist": "npm run vendor && electron-builder --win --x64",
+    "release": "npm run vendor && electron-builder --win --x64 --publish always"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  },
+  "devDependencies": {
+    "electron": "44.11.0",
+    "electron-builder": "26.18.0",
+    "three": "0.186.1",
+    "three-bvh-csg": "0.0.18",
+    "three-mesh-bvh": "0.9.17"
+  },
+  "build": {
+    "appId": "mx.alucard.moldesv2",
+    "productName": "Moldes V2",
+    "artifactName": "Moldes-V2-Setup-${version}.${ext}",
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "app/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "Moldes V2",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "alucardmex",
+        "repo": "moldesv2",
+        "releaseType": "release"
+      }
+    ]
+  }
+}

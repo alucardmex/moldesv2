@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Moldes V2</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wxIGa/GUQzDtcASZ2KUjeJOOzG8i/60ja/qzZyD6+Ck='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' blob: data:">
+<link rel="icon" href="icono.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/","three-mesh-bvh":"./vendor/three-mesh-bvh.js","three-bvh-csg":"./vendor/three-bvh-csg.js"}}</script>
+</head>
+<body>
+<header id="topbar">
+  <div class="brand">MOLDES <b>V2</b></div>
+  <button id="btnOpen" title="Abrir un modelo STL u OBJ (Ctrl+O)">Abrir modelo…</button>
+  <div class="sep"></div>
+  <div class="seg" id="modeSeg">
+    <button data-m="rigid" class="on" title="Molde de dos piezas para verter la cera directo">Rígido 2 piezas</button>
+    <button data-m="silicone" title="Caja y modelo maestro para hacer un molde de silicona">Caja para silicona</button>
+  </div>
+  <div class="sep"></div>
+  <span class="stat" id="statWax">—</span>
+  <span class="stat" id="statSize">—</span>
+  <div class="grow"></div>
+  <button id="upd" class="upd" title="Actualizaciones de Moldes V2">Buscando actualizaciones…</button>
+  <button id="btnExport" class="primary" title="Guardar las piezas en STL (Ctrl+S)" disabled>Exportar STL</button>
+  <button id="btnHelp" title="Cómo usar el molde">?</button>
+</header>
+
+<main id="main">
+  <aside id="left">
+    <section class="panel">
+      <h3>Modelo</h3>
+      <div class="file" id="fname">Ejemplo: vela de estrella retorcida</div>
+      <div class="note" id="warn" hidden></div>
+      <div class="row">
+        <div class="field"><label for="height">Altura de la vela (mm)</label><input id="height" type="number" min="10" max="400" step="1" value="90"></div>
+        <div class="field"><label>Girar</label>
+          <div class="seg full" id="rot"><button data-rot="x" title="Girar 90° en X">X</button><button data-rot="y" title="Girar 90° en Y">Y</button><button data-rot="z" title="Girar 90° en Z">Z</button><button data-rot="flip" title="Poner de cabeza">⇅</button></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="pRigid">
+      <h3>Molde rígido</h3>
+      <div class="row">
+        <div class="field"><label for="wall">Grosor de pared (mm)</label><input id="wall" type="number" min="3" max="20" step="0.5" value="6"></div>
+        <div class="field"><label for="tol">Holgura de llaves (mm)</label><input id="tol" type="number" min="0" max="1" step="0.05" value="0.3"></div>
+      </div>
+      <div class="row">
+        <div class="field"><label for="funnel">Embudo Ø (mm)</label><input id="funnel" type="number" min="5" max="40" step="1" value="14"></div>
+        <div class="field"><label for="wick">Mecha Ø (mm, 0 = sin)</label><input id="wick" type="number" min="0" max="8" step="0.5" value="2.5"></div>
+      </div>
+      <div class="row">
+        <div class="field"><label>Eje de corte</label>
+          <div class="seg full" id="axisSeg"><button data-a="x" class="on">X</button><button data-a="z">Z</button></div></div>
+        <div class="field"><label for="split">Posición del corte <span id="splitV">50 %</span></label><input id="split" type="range" min="0.2" max="0.8" step="0.01" value="0.5"></div>
+      </div>
+    </section>
+
+    <section class="panel" id="pSil" hidden>
+      <h3>Caja para silicona</h3>
+      <div class="row">
+        <div class="field"><label for="margin">Margen de silicona (mm)</label><input id="margin" type="number" min="4" max="30" step="1" value="10"></div>
+        <div class="field"><label for="boxWall">Pared de la caja (mm)</label><input id="boxWall" type="number" min="1.6" max="8" step="0.2" value="3"></div>
+      </div>
+      <div class="row">
+        <div class="field"><label for="pedestal">Pedestal alto (mm)</label><input id="pedestal" type="number" min="0" max="30" step="1" value="8"></div>
+        <div class="field"><label for="pedD">Pedestal Ø (mm)</label><input id="pedD" type="number" min="5" max="40" step="1" value="14"></div>
+      </div>
+      <div class="field"><label for="tolS">Holgura de la base (mm)</label><input id="tolS" type="number" min="0" max="1" step="0.05" value="0.3"></div>
+    </section>
+
+    <section class="panel grow">
+      <h3>Resumen</h3>
+      <div id="facts"></div>
+      <div class="small" id="partsHint"></div>
+    </section>
+  </aside>
+
+  <section id="viewer">
+    <canvas id="cv"></canvas>
+    <div id="viewTools">
+      <label class="chk">Separar <input id="explode" type="range" min="0" max="1" step="0.01" value="0.55"></label>
+      <label class="chk"><input id="showCandle" type="checkbox" checked> Vela</label>
+      <label class="chk"><input id="showMold" type="checkbox" checked> Molde</label>
+      <button id="btnFit" title="Centrar la vista">Centrar</button>
+    </div>
+    <div id="dropHint">Suelta aquí tu STL u OBJ</div>
+    <div id="loading" class="hidden">Calculando el molde…</div>
+  </section>
+</main>
+
+<div id="help" class="modal hidden">
+  <div class="box wide">
+    <h2>Cómo usar tu molde</h2>
+    <div class="cols">
+      <div>
+        <h4>Molde rígido de 2 piezas</h4>
+        <ol>
+          <li>Imprime las dos mitades como salen (acostadas, cara de corte arriba). Usa <b>PETG o ASA</b>: el PLA se ablanda cerca de 60 °C.</li>
+          <li>Rocía desmoldante o una capa fina de aceite por dentro.</li>
+          <li>Pasa la mecha por el canal de la punta y ciérrala por fuera con un nudo o masilla.</li>
+          <li>Une las mitades con las llaves, apriétalas con ligas o prensas y sella la junta con cinta.</li>
+          <li>Pon el molde de cabeza (embudo arriba) y vierte la cera con la mecha tensa.</li>
+          <li>Abre el molde y recorta el sobrante del embudo para dejar la base plana.</li>
+        </ol>
+      </div>
+      <div>
+        <h4>Caja para molde de silicona</h4>
+        <ol>
+          <li>Imprime paredes, base y modelo maestro. Lija el maestro: la silicona copia cada línea de capa.</li>
+          <li>Pega el maestro al centro de la base por el pedestal, encaja las paredes y sella con silicón caliente.</li>
+          <li>Vierte silicona de platino (20–30 Shore A) despacio, por una esquina, hasta cubrir el modelo.</li>
+          <li>Cuando cure, quita la base, empuja el bloque fuera de las paredes y saca el maestro (si hace falta, corta un lado en zigzag).</li>
+          <li>Atraviesa la punta con una aguja para la mecha y vierte la cera por la boca del pedestal.</li>
+        </ol>
+      </div>
+    </div>
+    <p class="small">Medidas en milímetros. La cera se calcula con 0.9 g/ml; prepara 10 % extra porque se contrae al enfriar.<br>
+    Atajos: Ctrl+O abrir · Ctrl+S exportar · F centrar vista.</p>
+    <div class="btnrow"><span class="small" id="verTxt"></span><div class="grow"></div><button class="primary" data-close>Entendido</button></div>
+  </div>
+</div>
+
+<div id="news" class="modal hidden">
+  <div class="box">
+    <h2 id="newsTitle">Novedades</h2>
+    <div id="newsBody"></div>
+    <div class="btnrow"><div class="grow"></div><button class="primary" data-close>Listo</button></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
