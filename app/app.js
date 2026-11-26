@@ -225,12 +225,13 @@ async function doExport() {
 
 // ---------- Actualizaciones ----------
 function renderUpd(s) {
-  const b = $('upd'); b.className = 'upd'; b.disabled = false;
+  const b = $('upd'); b.className = 'upd'; b.title = 'Actualizaciones de Moldes V2';
   const v = s.current ? 'v' + s.current : '';
   switch (s.state) {
     case 'checking': b.textContent = 'Buscando actualizaciones…'; break;
     case 'downloading': b.textContent = 'Descargando v' + (s.version || '') + ' · ' + (s.percent || 0) + ' %'; b.classList.add('busy'); break;
-    case 'ready': b.textContent = 'Actualizar a v' + s.version + ' (reiniciar)'; b.classList.add('ready'); break;
+    case 'ready': b.textContent = 'Actualizar a v' + s.version; b.classList.add('ready'); b.title = 'Ya se descargó; da clic para usarla ahora'; break;
+    case 'shell': b.textContent = 'Instalador nuevo (v' + s.version + ')'; b.classList.add('ready'); b.title = 'Esta versión necesita reinstalar; da clic para descargarla'; break;
     case 'latest': b.textContent = 'Al día · ' + v; break;
     case 'error': b.textContent = 'Sin conexión · ' + v; b.classList.add('err'); b.title = s.message || ''; break;
     default: b.textContent = v ? 'Versión de prueba · ' + v : 'Versión de prueba';
@@ -240,15 +241,18 @@ function renderUpd(s) {
 async function initUpdates() {
   if (!api) { renderUpd({ state: 'dev' }); return; }
   api.onUpdate(renderUpd);
-  renderUpd(await api.updateStatus());
+  const st = await api.updateStatus();
+  renderUpd(st);
+  if (st.justUpdated && st.justUpdated.to === st.current) toast('Moldes V2 se actualizó a la v' + st.current);
   $('upd').onclick = () => {
-    const st = $('upd').dataset.state;
-    if (st === 'ready') api.installUpdate();
-    else if (st === 'latest' || st === 'error') { renderUpd({ state: 'checking' }); api.checkUpdate(); }
+    const k = $('upd').dataset.state;
+    if (k === 'ready') api.installUpdate();
+    else if (k === 'shell') api.openReleases();
+    else if (k === 'latest' || k === 'error') api.checkUpdate();
   };
   const ver = await api.version();
-  $('verTxt').textContent = 'Moldes V2 v' + ver + ' · se actualiza solo desde github.com/alucardmex/moldesv2';
-  // Novedades después de actualizar
+  $('verTxt').textContent = 'Moldes V2 v' + ver + ' · se actualiza sola desde github.com/alucardmex/moldesv2';
+  // Novedades la primera vez que se abre una versión nueva
   let seen = null; try { seen = localStorage.getItem('moldesv2:ver'); } catch (e) {}
   if (seen && seen !== ver) {
     try {

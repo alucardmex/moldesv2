@@ -8,14 +8,18 @@ App de escritorio para Windows que crea **moldes para velas** a partir de un mod
 
 ## Instalar
 
-1. Descarga `Moldes-V2-Setup-x.y.z.exe` de la última [Release](https://github.com/alucardmex/moldesv2/releases/latest).
-2. Ábrelo. Se instala solo y crea el acceso **Moldes V2** en el escritorio y en el menú Inicio.
-   Como el instalador no está firmado, Windows puede mostrar "Windows protegió su PC": da clic en **Más información → Ejecutar de todas formas** (solo la primera vez).
+1. Abre `Moldes-V2-Setup-x.y.z.exe`. Se instala solo y crea el acceso **Moldes V2** en el escritorio y en el menú Inicio.
+2. Como el instalador no está firmado, Windows puede mostrar "Windows protegió su PC": da clic en **Más información → Ejecutar de todas formas** (solo la primera vez).
 
 ## Actualizaciones
 
-Cada vez que abres la app busca una versión nueva en las Releases de este repositorio, la descarga en segundo plano y se instala sola al cerrar la app.
-Si quieres aplicarla de inmediato, da clic en el botón verde **Actualizar a vX (reiniciar)** de la barra superior.
+Igual que Editor V2: cada vez que abres la app revisa `app/version.json` en la rama `main` de este repositorio.
+Si hay una versión nueva, descarga la carpeta `app/` y la usa de inmediato, sin reinstalar
+(se guarda en `%APPDATA%\Moldes V2\code`). Mientras la app está abierta revisa cada 30 minutos;
+si encuentra algo nuevo, el botón verde **Actualizar a vX** de la barra superior lo aplica al momento.
+
+Solo los cambios en `main.js`, `preload.js` o en Electron necesitan un instalador nuevo; en ese caso la app lo avisa
+(campo `minShell` de `app/version.json`) en lugar de actualizarse.
 
 ## Uso rápido
 
@@ -29,7 +33,7 @@ Si quieres aplicarla de inmediato, da clic en el botón verde **Actualizar a vX 
 ```
 npm install
 npm start                       # abre la app en modo prueba
-node scripts/build-linux.js     # compila dist/Moldes-V2-Setup-x.y.z.exe (también funciona en Windows: npm run dist)
+npm run dist                    # compila dist/Moldes-V2-Setup-x.y.z.exe (desde Linux no necesita Wine)
 ```
 
 Ver `CLAUDE.md` para el proceso de publicar una versión nueva.

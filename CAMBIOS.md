@@ -6,4 +6,4 @@
 - Caja para molde de silicona: paredes, base removible y modelo maestro con pedestal.
 - Exporta las piezas en STL listas para imprimir, más un archivo de instrucciones.
 - Calcula la cera (ml y g), la silicona y las medidas del molde.
-- Se actualiza sola desde las Releases de este repositorio.
+- Se actualiza sola desde este repositorio de GitHub, sin reinstalar.

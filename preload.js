@@ -6,7 +6,7 @@ contextBridge.exposeInMainWorld('moldes', {
   saveFiles: o => ipcRenderer.invoke('files:save', o),
   openSaved: () => ipcRenderer.invoke('shell:openSaved'),
   version: () => ipcRenderer.invoke('app:version'),
-  openReleases: () => ipcRenderer.invoke('app:openRepo'),
+  openReleases: () => ipcRenderer.invoke('app:openReleases'),
   updateStatus: () => ipcRenderer.invoke('upd:status'),
   checkUpdate: () => ipcRenderer.invoke('upd:check'),
   installUpdate: () => ipcRenderer.invoke('upd:install'),

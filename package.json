@@ -13,12 +13,9 @@
   "scripts": {
     "vendor": "node scripts/vendor.js",
     "start": "npm run vendor && electron .",
-    "dist": "npm run vendor && electron-builder --win --x64",
-    "release": "npm run vendor && electron-builder --win --x64 --publish always"
+    "dist": "npm run vendor && node scripts/build-linux.js"
   },
-  "dependencies": {
-    "electron-updater": "6.8.11"
-  },
+  "dependencies": {},
   "devDependencies": {
     "electron": "44.11.0",
     "electron-builder": "26.18.0",
@@ -37,6 +34,8 @@
     "files": [
       "main.js",
       "preload.js",
+      "splash.html",
+      "splash.js",
       "app/**/*",
       "package.json"
     ],
@@ -59,14 +58,6 @@
       "shortcutName": "Moldes V2",
       "runAfterFinish": true,
       "deleteAppDataOnUninstall": false
-    },
-    "publish": [
-      {
-        "provider": "github",
-        "owner": "alucardmex",
-        "repo": "moldesv2",
-        "releaseType": "release"
-      }
-    ]
+    }
   }
 }
