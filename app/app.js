@@ -4,10 +4,12 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { STLLoader } from 'three/addons/loaders/STLLoader.js';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 import * as C from './core.js';
+import * as Hug from './hug.js';
 
 const api = window.moldes || null;
 const $ = id => document.getElementById(id);
 const COL = { a: 0xe0242f, b: 0x8a90a0, wax: 0xffc21a };
+const HUG_COLS = [0xe0242f, 0x8a90a0, 0xff7a45, 0x4f5868];
 
 // ---------- Visor 3D ----------
 const viewer = $('viewer'), cv = $('cv');
@@ -40,8 +42,8 @@ new ResizeObserver(() => {
 }).observe(viewer);
 
 // ---------- Estado y ajustes guardados ----------
-const FIELDS = ['wall', 'tol', 'funnel', 'wick', 'split', 'margin', 'boxWall', 'pedestal', 'pedD', 'tolS', 'explode'];
-const state = { base: null, mode: 'rigid', axis: 'x', result: null, file: 'vela_estrella' };
+const FIELDS = ['wall', 'tol', 'funnel', 'wick', 'split', 'margin', 'boxWall', 'pedestal', 'pedD', 'tolS', 'explode', 'hSil', 'hShell', 'hRot', 'hMove', 'hFlange', 'hPour', 'hTol'];
+const state = { base: null, baseVer: 0, mode: 'rigid', axis: 'x', pieces: 2, quality: 'normal', result: null, file: 'vela_estrella' };
 const num = id => parseFloat($(id).value) || 0;
 function loadPrefs() {
   try {
@@ -49,11 +51,13 @@ function loadPrefs() {
     for (const k of FIELDS) if (p[k] != null) $(k).value = p[k];
     if (p.mode) state.mode = p.mode;
     if (p.axis) state.axis = p.axis;
+    if (p.pieces) state.pieces = +p.pieces;
+    if (p.quality) state.quality = p.quality;
   } catch (e) {}
 }
 function savePrefs() {
   try {
-    const p = { mode: state.mode, axis: state.axis };
+    const p = { mode: state.mode, axis: state.axis, pieces: state.pieces, quality: state.quality };
     for (const k of FIELDS) p[k] = $(k).value;
     localStorage.setItem('moldesv2', JSON.stringify(p));
   } catch (e) {}
@@ -70,7 +74,7 @@ function warn(msg) { const w = $('warn'); w.textContent = msg || ''; w.hidden = 
 
 // ---------- Modelo ----------
 function setBase(g, name, label) {
-  state.base = g; state.file = name;
+  state.base = g; state.file = name; state.baseVer++;
   $('fname').textContent = label;
   $('height').value = Math.round(C.size(g).y);
   const tris = (g.index ? g.index.count : g.attributes.position.count) / 3;
@@ -111,6 +115,7 @@ function fit() {
   const s = C.size(state.base), r = Math.max(s.x, s.y, s.z) + 40;
   if (state.mode === 'rigid' && state.axis === 'z') camera.position.set(r * 2.1, r * 1.0, r * 0.5);
   else if (state.mode === 'rigid') camera.position.set(r * 0.5, r * 1.0, r * 2.1);
+  else if (state.mode === 'hug') camera.position.set(r * 1.9, r * 1.2, r * 2.3);
   else camera.position.set(r * 1.5, r * 1.0, r * 1.7);
   controls.target.set(0, s.y / 2, 0); controls.update(); draw();
 }
@@ -134,6 +139,16 @@ function show() {
       group.add(m);
     });
     const c = new THREE.Mesh(state.base, waxMat); c.visible = $('showCandle').checked; group.add(c);
+  } else if (state.mode === 'hug') {
+    const d = e * (Math.max(sz.x, sz.z) * 0.55 + 18);
+    r.parts.forEach((p, i) => {
+      const m = new THREE.Mesh(p.geom, mat(HUG_COLS[i % HUG_COLS.length]));
+      m.visible = $('showMold').checked;
+      m.position.x = p.dir[0] * d; m.position.z = p.dir[1] * d;
+      group.add(m);
+    });
+    const b = new THREE.Mesh(r.base, mat(0x5a6070)); b.visible = $('showMold').checked; group.add(b);
+    const c = new THREE.Mesh(state.base, waxMat); c.visible = $('showCandle').checked; group.add(c);
   } else {
     for (const p of r.parts) {
       const wax = p.name === 'modelo_maestro';
@@ -147,7 +162,7 @@ function show() {
 }
 
 let timer = 0, gen = 0;
-function schedule(ms = 350) { clearTimeout(timer); timer = setTimeout(build, ms); }
+function schedule(ms) { clearTimeout(timer); timer = setTimeout(build, ms != null ? ms : state.mode === 'hug' ? 700 : 350); }
 function build() {
   if (!state.base) return;
   const id = ++gen;
@@ -157,6 +172,8 @@ function build() {
       const g = state.base;
       const r = state.mode === 'rigid'
         ? C.rigidMold(g, { wall: num('wall'), funnel: num('funnel'), wick: num('wick'), tol: num('tol'), split: num('split'), axis: state.axis })
+        : state.mode === 'hug'
+        ? Hug.hugShell(g, state.baseVer, hugParams())
         : C.siliconeKit(g, { margin: num('margin'), boxWall: num('boxWall'), pedestal: num('pedestal'), funnel: num('pedD'), tol: num('tolS') });
       if (id !== gen) return;
       state.result = r; show(); facts();
@@ -167,6 +184,11 @@ function build() {
       warn('No se pudo calcular el molde con este modelo. Prueba repararlo o simplificarlo. (' + String(err.message || err).slice(0, 120) + ')');
     } finally { if (id === gen) $('loading').classList.add('hidden'); }
   }, 30);
+}
+
+function hugParams() {
+  return { sil: num('hSil'), shell: num('hShell'), pieces: state.pieces, rotate: num('hRot'), move: num('hMove'),
+    flange: num('hFlange'), pour: num('hPour'), tol: num('hTol'), quality: state.quality };
 }
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -183,10 +205,18 @@ function facts() {
     ['Molde completo', mm(o.x) + '×' + mm(o.z) + '×' + mm(o.y) + ' mm']
   ];
   if (state.mode === 'silicone') rows.splice(1, 0, ['Silicona para la caja', Math.round(r.silicone / 1000) + ' ml', true]);
+  else if (state.mode === 'hug') {
+    rows.splice(1, 0, ['Silicona para la concha', Math.round(r.silicone / 1000) + ' ml', true]);
+    rows.push(['Piezas', r.parts.length + ' de concha + base']);
+    if (r.keyR) rows.push(['Llaves de alineación', r.keys + ' × Ø' + (r.keyR * 2).toFixed(1) + ' mm']);
+    rows.push(['Detalle de la superficie', r.voxel.toFixed(1) + ' mm']);
+  }
   else if (r.keyR) rows.push(['Llaves de alineación', '4 × Ø' + (r.keyR * 2).toFixed(1) + ' mm']);
   $('facts').innerHTML = rows.map(([l, v, big]) => '<div class="f' + (big ? ' big' : '') + '"><span>' + esc(l) + '</span><b>' + esc(v) + '</b></div>').join('');
   const parts = state.mode === 'rigid'
     ? [[COL.a, 'Mitad A (con llaves)'], [COL.b, 'Mitad B (con huecos)'], [COL.wax, 'Vela']]
+    : state.mode === 'hug'
+    ? [...r.parts.map((p, i) => [HUG_COLS[i % HUG_COLS.length], 'Pieza ' + (i + 1)]), [0x5a6070, 'Base'], [COL.wax, 'Maestro']]
     : [[COL.b, 'Paredes'], [COL.a, 'Base'], [COL.wax, 'Modelo maestro']];
   $('partsHint').innerHTML = parts.map(([c, t]) => '<i style="background:' + hex(c) + '"></i>' + esc(t)).join(' &nbsp; ');
   $('statWax').innerHTML = 'Cera <b>' + Math.round(vol) + ' ml</b>';
@@ -204,6 +234,22 @@ function exportFiles() {
       'Pared ' + num('wall') + ' mm · embudo Ø' + num('funnel') + ' mm · mecha Ø' + num('wick') + ' mm · holgura ' + num('tol') + ' mm', '',
       'Las mitades ya vienen acostadas para imprimir (cara de corte hacia arriba).',
       'Material recomendado: PETG o ASA. Vierte con el embudo hacia arriba.');
+  } else if (state.mode === 'hug') {
+    for (const p of r.parts) files.push({ name: state.file + '_' + p.name + '.stl', data: C.toSTL(p.geom) });
+    let merged = null;
+    try { merged = C.union(r.base, state.base); if (!C.isClosed(merged)) merged = null; } catch (e) { merged = null; }
+    if (merged) files.push({ name: state.file + '_base_con_maestro.stl', data: C.toSTL(merged) });
+    else {
+      files.push({ name: state.file + '_base.stl', data: C.toSTL(r.base) });
+      files.push({ name: state.file + '_modelo_maestro.stl', data: C.toSTL(state.base) });
+    }
+    const hp = hugParams();
+    lines.push('Tipo: concha abrazadora (molde de silicona)',
+      'Silicona ' + hp.sil + ' mm · concha ' + hp.shell + ' mm · ' + r.parts.length + ' piezas · pestañas ' + hp.flange + ' mm · boca Ø' + hp.pour + ' mm',
+      'Silicona necesaria: ' + Math.round(r.silicone / 1000) + ' ml', '',
+      'Imprime las piezas de la concha paradas, como salen. PLA sirve: la silicona no se calienta.',
+      merged ? 'La base ya trae el modelo maestro pegado en su lugar.' : 'Pega el modelo maestro al centro de la base (dentro del anillo de la ranura).',
+      'Cierra la concha en la ranura de la base, aprieta las pestañas con pinzas, sella las juntas y vierte la silicona por la boca de arriba.');
   } else {
     for (const p of r.parts) files.push({ name: state.file + '_' + p.name + '.stl', data: C.toSTL(p.geom) });
     lines.push('Tipo: caja para molde de silicona', 'Silicona necesaria: ' + Math.round(r.silicone / 1000) + ' ml', '',
@@ -215,10 +261,14 @@ function exportFiles() {
 }
 async function doExport() {
   if (!state.result) return;
-  const folderName = state.file + (state.mode === 'rigid' ? '_molde' : '_caja_silicona');
+  const folderName = state.file + ({ rigid: '_molde', hug: '_concha', silicone: '_caja_silicona' })[state.mode];
   if (!api) { toast('Exportar funciona en la app de escritorio.'); return; }
   try {
-    const dir = await api.saveFiles({ folderName, files: exportFiles() });
+    $('loading').textContent = 'Preparando los archivos…'; $('loading').classList.remove('hidden');
+    await new Promise(r => setTimeout(r, 30));
+    let files;
+    try { files = exportFiles(); } finally { $('loading').classList.add('hidden'); $('loading').textContent = 'Calculando el molde…'; }
+    const dir = await api.saveFiles({ folderName, files });
     if (dir) toast('Guardado en ' + dir, { label: 'Abrir carpeta', fn: () => api.openSaved() });
   } catch (e) { toast('No se pudo guardar: ' + (e.message || e)); }
 }
@@ -272,9 +322,21 @@ async function initUpdates() {
 function setMode(m) {
   state.mode = m;
   document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
-  $('pRigid').hidden = m !== 'rigid'; $('pSil').hidden = m === 'rigid';
+  showPanels();
   savePrefs(); fit(); schedule(0);
 }
+function showPanels() {
+  $('pRigid').hidden = state.mode !== 'rigid'; $('pSil').hidden = state.mode !== 'silicone'; $('pHug').hidden = state.mode !== 'hug';
+}
+function syncSegs() {
+  document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.m === state.mode));
+  document.querySelectorAll('#axisSeg button').forEach(b => b.classList.toggle('on', b.dataset.a === state.axis));
+  document.querySelectorAll('#piecesSeg button').forEach(b => b.classList.toggle('on', +b.dataset.n === state.pieces));
+  document.querySelectorAll('#qualSeg button').forEach(b => b.classList.toggle('on', b.dataset.q === state.quality));
+  $('hRotV').textContent = num('hRot') + '°'; $('hMoveV').textContent = num('hMove') + ' mm';
+}
+document.querySelectorAll('#piecesSeg button').forEach(b => b.onclick = () => { state.pieces = +b.dataset.n; syncSegs(); savePrefs(); schedule(); });
+document.querySelectorAll('#qualSeg button').forEach(b => b.onclick = () => { state.quality = b.dataset.q; syncSegs(); savePrefs(); schedule(); });
 function setAxis(a) {
   state.axis = a;
   document.querySelectorAll('#axisSeg button').forEach(b => b.classList.toggle('on', b.dataset.a === a));
@@ -285,13 +347,14 @@ document.querySelectorAll('#axisSeg button').forEach(b => b.onclick = () => setA
 document.querySelectorAll('#rot button').forEach(b => b.onclick = () => {
   const g = state.base; if (!g) return; const a = Math.PI / 2;
   ({ x: () => g.rotateX(a), y: () => g.rotateY(a), z: () => g.rotateZ(a), flip: () => g.rotateX(Math.PI) })[b.dataset.rot]();
-  C.seat(g); $('height').value = Math.round(C.size(g).y); fit(); schedule(0);
+  C.seat(g); state.baseVer++; $('height').value = Math.round(C.size(g).y); fit(); schedule(0);
 });
 $('height').addEventListener('change', () => {
   const h = Math.min(400, Math.max(10, num('height'))); $('height').value = h;
-  C.scaleToHeight(state.base, h); fit(); schedule(0);
+  C.scaleToHeight(state.base, h); state.baseVer++; fit(); schedule(0);
 });
-for (const id of ['wall', 'tol', 'funnel', 'wick', 'margin', 'boxWall', 'pedestal', 'pedD', 'tolS']) $(id).addEventListener('input', () => { savePrefs(); schedule(); });
+for (const id of ['wall', 'tol', 'funnel', 'wick', 'margin', 'boxWall', 'pedestal', 'pedD', 'tolS', 'hSil', 'hShell', 'hFlange', 'hPour', 'hTol']) $(id).addEventListener('input', () => { savePrefs(); schedule(); });
+for (const id of ['hRot', 'hMove']) $(id).addEventListener('input', () => { syncSegs(); savePrefs(); schedule(); });
 $('split').addEventListener('input', () => { $('splitV').textContent = Math.round(num('split') * 100) + ' %'; savePrefs(); schedule(); });
 for (const id of ['explode', 'showCandle', 'showMold']) $(id).addEventListener('input', () => { savePrefs(); show(); });
 $('btnOpen').onclick = openModel;
@@ -318,8 +381,6 @@ document.addEventListener('drop', e => e.preventDefault());
 // ---------- Inicio ----------
 loadPrefs();
 $('splitV').textContent = Math.round(num('split') * 100) + ' %';
-document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.m === state.mode));
-document.querySelectorAll('#axisSeg button').forEach(b => b.classList.toggle('on', b.dataset.a === state.axis));
-$('pRigid').hidden = state.mode !== 'rigid'; $('pSil').hidden = state.mode === 'rigid';
+syncSegs(); showPanels();
 setBase(C.sample(), 'vela_estrella', 'Ejemplo: vela de estrella retorcida');
 initUpdates();

@@ -328,3 +328,11 @@ export function makeZip(files) {
   let p = 0; for (const x of all) { out.set(x, p); p += x.length; }
   return out;
 }
+
+// Une dos mallas cerradas (por ejemplo la base y el modelo maestro).
+export function union(a, b) {
+  const pa = prim(a.clone()), pb = prim(b.clone());
+  if (!pa.attributes.normal) pa.computeVertexNormals();
+  if (!pb.attributes.normal) pb.computeVertexNormals();
+  return tidy(op(brush(pa), brush(pb), ADDITION).geometry);
+}

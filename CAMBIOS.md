@@ -1,5 +1,12 @@
 # Cambios de Moldes V2
 
+## 1.1.0 (2026-11-26)
+- Nuevo molde "Concha abrazadora": concha rígida que sigue la forma de la figura y deja un hueco parejo para la silicona (menos silicona que una caja, ideal para figuras altas o con salientes).
+- La concha sale en 2, 3 o 4 piezas, con pestañas para pinzas, llaves de alineación y boca de vertido arriba.
+- Girar y mover el corte; grosor de silicona y de concha; detalle normal o alto.
+- Base con ranura donde encaja la concha, con el modelo maestro ya unido.
+- Calcula la silicona necesaria.
+
 ## 1.0.0 (2026-11-26)
 - Primera versión de Moldes V2 como app de escritorio para Windows.
 - Molde rígido de 2 piezas con embudo de vertido, canal de mecha y 4 llaves de alineación.

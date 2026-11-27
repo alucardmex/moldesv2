@@ -13,6 +13,7 @@ const files = [
   ['three/examples/jsm/loaders/STLLoader.js', 'addons/loaders/STLLoader.js'],
   ['three/examples/jsm/loaders/OBJLoader.js', 'addons/loaders/OBJLoader.js'],
   ['three/examples/jsm/utils/BufferGeometryUtils.js', 'addons/utils/BufferGeometryUtils.js'],
+  ['three/examples/jsm/objects/MarchingCubes.js', 'addons/objects/MarchingCubes.js'],
   ['three-mesh-bvh/build/index.module.js', 'three-mesh-bvh.js'],
   ['three-bvh-csg/build/index.module.js', 'three-bvh-csg.js']
 ];
