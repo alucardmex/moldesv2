@@ -1,5 +1,11 @@
 # Cambios de Moldes V2
 
+## 1.2.1 (2026-11-29)
+- Concha abrazadora: corregida la fuga de silicona por abajo.
+- La concha entra 4 mm en la ranura de la base (antes 1.6 mm), ajustada por dentro (0.25 mm).
+- Canal de sellado de 2.5 mm por fuera de la concha y de las pestañas, para rellenar con plastilina o silicón caliente.
+- Base de 6.5 mm; la parte baja de la concha y la ranura usan distancia horizontal para que las medidas sean exactas.
+
 ## 1.2.0 (2026-11-29)
 - La concha abrazadora genera grapas a presión para cerrar las pestañas (grapas.stl).
 - Número de grapas automático según el largo de las costuras, o manual.

@@ -169,7 +169,7 @@ export function prepare(geom, key, pad, quality) {
   if (cache && cache.key === key && cache.pad >= pad && cache.quality === quality) return cache;
   geom.computeBoundingBox();
   const b = geom.boundingBox, s = new THREE.Vector3(); b.getSize(s);
-  const below = 8; // espacio para la base
+  const below = 11; // espacio para la base
   const span = Math.max(s.x + 2 * pad, s.y + pad + below, s.z + 2 * pad);
   const cells = quality === 'alta' ? 170 : 120;
   const h = Math.min(1.6, Math.max(0.45, span / cells));
@@ -245,9 +245,12 @@ export function clipPlate(clip, count) {
 */
 export function hugShell(geom, key, p) {
   const s = p.sil, t = p.shell, W = p.flange, fT = 2.5, tol = p.tol;
-  const baseT = 4, baseTop = 0.4, groove = 1.6;     // base: de -baseT a baseTop; ranura de 1.6 mm
+  // Base: placa de -baseT a baseTop. La concha entra 4 mm en una ranura ajustada por dentro
+  // (la silicona tendría que bajar y volver a subir para salirse) y holgada por fuera:
+  // ese canal de sellado se rellena con plastilina o silicón caliente.
+  const baseT = 6.5, baseTop = 0.4, groove = 4, seal = 2.5, tolIn = Math.min(tol, 0.25);
   const yBottom = baseTop - groove;                  // la concha baja hasta el fondo de la ranura
-  const margin = 4;
+  const margin = 5;
   const pad = s + t + W + margin + 3;
   const C = prepare(geom, key, pad, p.quality);
   const { g, sd } = C, { nx, ny, nz, ox, oy, oz, h } = g, N = nx * ny * nz;
@@ -257,6 +260,16 @@ export function hugShell(geom, key, p) {
   // Fila de referencia (justo arriba de la base de la vela) para la parte baja de la concha y la base.
   const jRef = Math.min(ny - 1, Math.max(0, Math.round((h - oy) / h)));
   const sdAt = (i, j, k) => sd[i + nx * ((j < jRef ? jRef : j) + ny * k)];
+  // Debajo de esa fila (la parte de la concha que entra en la base) se usa la distancia
+  // HORIZONTAL al contorno interior de la concha: así la pared mide `t` y la holgura
+  // con la ranura es exacta, aunque la figura sea redonda por abajo.
+  const g2 = { nx, ny: 1, nz, h }, in2 = new Uint8Array(nx * nz), out2 = new Uint8Array(nx * nz);
+  for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++) {
+    const v = sd[i + nx * (jRef + ny * k)] < s; in2[i + nx * k] = v ? 1 : 0; out2[i + nx * k] = v ? 0 : 1;
+  }
+  const dOut2 = distanceField(in2, g2), dIn2 = distanceField(out2, g2);
+  const D2 = new Float32Array(nx * nz);
+  for (let q = 0; q < nx * nz; q++) D2[q] = in2[q] ? -Math.max(dIn2[q], 0) : Math.max(dOut2[q], 0);
 
   // Medios planos de corte (ángulos) y llaves.
   const ang = [], dirs = [];
@@ -295,15 +308,15 @@ export function hugShell(geom, key, p) {
         for (let i = 0; i < nx; i++) {
           const idx = i + nx * (j + ny * k);
           const x = ox + i * h, qx = x - cx;
-          const d = sdAt(i, j, k);
+          const d = sdAt(i, j, k), low = j < jRef, D = D2[i + nx * k];
           // banda de la concha
-          let F = Math.max(s - d, d - (s + t));
+          let F = low ? Math.max(-D, D - t) : Math.max(s - d, d - (s + t));
           // pestañas en cada medio plano
           if (W > 0) {
             for (let q = 0; q < n; q++) {
               const [ux, uz] = dirs[q];
               const along = ux * qx + uz * qz, perp = Math.abs(ux * qz - uz * qx);
-              const fl = Math.max(perp - fT, -along, s - d, d - (s + t + W));
+              const fl = low ? Math.max(perp - fT, -along, -D, D - (t + W)) : Math.max(perp - fT, -along, s - d, d - (s + t + W));
               if (fl < F) F = fl;
             }
           }
@@ -343,16 +356,17 @@ export function hugShell(geom, key, p) {
       for (let i = 0; i < nx; i++) {
         const idx = i + nx * (j + ny * k);
         const x = ox + i * h, qx = x - cx;
-        const d0 = sd[i + nx * (jRef + ny * k)];
-        let B = Math.max(d0 - R, -baseT - y, y - baseTop);
-        // huella de la concha + pestañas, agrandada por la holgura
-        let S = Math.max(s - d0, d0 - (s + t));
+        const D = D2[i + nx * k];
+        let B = Math.max(D - (t + W + margin), -baseT - y, y - baseTop);
+        // Ranura: pegada a la cara interior de la concha (holgura mínima) y, por fuera,
+        // canal de sellado de `seal` mm alrededor de la concha y de las pestañas.
+        let O = D - t;
         if (W > 0) for (let q = 0; q < n; q++) {
           const [ux, uz] = dirs[q];
           const along = ux * qx + uz * qz, perp = Math.abs(ux * qz - uz * qx);
-          S = Math.min(S, Math.max(perp - fT, -along, s - d0, d0 - (s + t + W)));
+          O = Math.min(O, Math.max(perp - fT, -along, D - (t + W)));
         }
-        const V = Math.max(S - tol, yBottom - y);
+        const V = Math.max(-tolIn - D, O - seal, yBottom - 0.2 - y);
         B = Math.max(B, -V);
         if (i === 0 || j === 0 || k === 0 || i === nx - 1 || j === ny - 1 || k === nz - 1) B = Math.max(B, h);
         field[idx] = B;
@@ -397,7 +411,7 @@ export function hugShell(geom, key, p) {
   baseG.computeBoundingBox(); bb.union(baseG.boundingBox);
   const sz = new THREE.Vector3(); bb.getSize(sz);
   return {
-    parts: pieces, base: baseG, baseTop, silicone, voxel: h,
+    parts: pieces, base: baseG, baseTop, sealW: seal, grooveD: groove, silicone, voxel: h,
     outer: { x: sz.x, y: sz.y, z: sz.z },
     keyR: keys.length ? kr : 0, keys: keys.length,
     clips, clip, clipPlate: clip ? clipPlate(clip, clips) : null

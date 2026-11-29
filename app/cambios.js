@@ -1,6 +1,17 @@
 // Novedades que se muestran al abrir una versión nueva (la más reciente primero).
 export default [
   {
+    version: '1.2.1',
+    fecha: '2026-11-29',
+    cambios: [
+      'Concha abrazadora: se corrigió la fuga de silicona por abajo.',
+      'La concha ahora entra 4 mm en la base, con la ranura ajustada por dentro.',
+      'Nuevo canal de sellado por fuera de la concha: rellénalo con plastilina o silicón caliente antes de verter.',
+      'Base más gruesa (6.5 mm) y medidas exactas aunque la figura sea redonda por abajo.',
+      'IMPORTANTE: vuelve a exportar e imprimir la base y las piezas de la concha.'
+    ]
+  },
+  {
     version: '1.2.0',
     fecha: '2026-11-29',
     cambios: [

@@ -258,7 +258,8 @@ function exportFiles() {
       'Imprime las piezas de la concha paradas, como salen. PLA sirve: la silicona no se calienta.',
       merged ? 'La base ya trae el modelo maestro pegado en su lugar.' : 'Pega el modelo maestro al centro de la base (dentro del anillo de la ranura).',
       'Cierra la concha en la ranura de la base y aprieta las pestañas con las grapas (' + r.clips + ', imprímelas acostadas como vienen).',
-      'Sella las juntas y vierte la silicona por la boca de arriba.');
+      'ANTES DE VERTER: rellena con plastilina o silicón caliente el canal de la base que queda por fuera de la concha,',
+      'todo alrededor y también junto a las pestañas. Luego vierte la silicona despacio por la boca de arriba.');
   } else {
     for (const p of r.parts) files.push({ name: state.file + '_' + p.name + '.stl', data: C.toSTL(p.geom) });
     lines.push('Tipo: caja para molde de silicona', 'Silicona necesaria: ' + Math.round(r.silicone / 1000) + ' ml', '',
