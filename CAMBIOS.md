@@ -1,5 +1,10 @@
 # Cambios de Moldes V2
 
+## 1.2.0 (2026-11-29)
+- La concha abrazadora genera grapas a presión para cerrar las pestañas (grapas.stl).
+- Número de grapas automático según el largo de las costuras, o manual.
+- Apriete de las grapas ajustable.
+
 ## 1.1.0 (2026-11-26)
 - Nuevo molde "Concha abrazadora": concha rígida que sigue la forma de la figura y deja un hueco parejo para la silicona (menos silicona que una caja, ideal para figuras altas o con salientes).
 - La concha sale en 2, 3 o 4 piezas, con pestañas para pinzas, llaves de alineación y boca de vertido arriba.

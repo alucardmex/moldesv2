@@ -42,7 +42,7 @@ new ResizeObserver(() => {
 }).observe(viewer);
 
 // ---------- Estado y ajustes guardados ----------
-const FIELDS = ['wall', 'tol', 'funnel', 'wick', 'split', 'margin', 'boxWall', 'pedestal', 'pedD', 'tolS', 'explode', 'hSil', 'hShell', 'hRot', 'hMove', 'hFlange', 'hPour', 'hTol'];
+const FIELDS = ['wall', 'tol', 'funnel', 'wick', 'split', 'margin', 'boxWall', 'pedestal', 'pedD', 'tolS', 'explode', 'hSil', 'hShell', 'hRot', 'hMove', 'hFlange', 'hPour', 'hTol', 'hClips', 'hFit'];
 const state = { base: null, baseVer: 0, mode: 'rigid', axis: 'x', pieces: 2, quality: 'normal', result: null, file: 'vela_estrella' };
 const num = id => parseFloat($(id).value) || 0;
 function loadPrefs() {
@@ -148,6 +148,12 @@ function show() {
       group.add(m);
     });
     const b = new THREE.Mesh(r.base, mat(0x5a6070)); b.visible = $('showMold').checked; group.add(b);
+    if (r.clipPlate) {
+      r.base.computeBoundingBox();
+      const cp = new THREE.Mesh(r.clipPlate, mat(0xffd400)); cp.visible = $('showMold').checked;
+      cp.position.set(r.base.boundingBox.max.x + 12 + d * 0.6, r.base.boundingBox.min.y, r.base.boundingBox.min.z);
+      group.add(cp);
+    }
     const c = new THREE.Mesh(state.base, waxMat); c.visible = $('showCandle').checked; group.add(c);
   } else {
     for (const p of r.parts) {
@@ -188,7 +194,7 @@ function build() {
 
 function hugParams() {
   return { sil: num('hSil'), shell: num('hShell'), pieces: state.pieces, rotate: num('hRot'), move: num('hMove'),
-    flange: num('hFlange'), pour: num('hPour'), tol: num('hTol'), quality: state.quality };
+    flange: num('hFlange'), pour: num('hPour'), tol: num('hTol'), clips: num('hClips'), clipFit: num('hFit'), quality: state.quality };
 }
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -209,6 +215,7 @@ function facts() {
     rows.splice(1, 0, ['Silicona para la concha', Math.round(r.silicone / 1000) + ' ml', true]);
     rows.push(['Piezas', r.parts.length + ' de concha + base']);
     if (r.keyR) rows.push(['Llaves de alineación', r.keys + ' × Ø' + (r.keyR * 2).toFixed(1) + ' mm']);
+    rows.push(['Grapas a presión', r.clips ? r.clips + ' (en grapas.stl)' : 'sin pestañas']);
     rows.push(['Detalle de la superficie', r.voxel.toFixed(1) + ' mm']);
   }
   else if (r.keyR) rows.push(['Llaves de alineación', '4 × Ø' + (r.keyR * 2).toFixed(1) + ' mm']);
@@ -216,7 +223,7 @@ function facts() {
   const parts = state.mode === 'rigid'
     ? [[COL.a, 'Mitad A (con llaves)'], [COL.b, 'Mitad B (con huecos)'], [COL.wax, 'Vela']]
     : state.mode === 'hug'
-    ? [...r.parts.map((p, i) => [HUG_COLS[i % HUG_COLS.length], 'Pieza ' + (i + 1)]), [0x5a6070, 'Base'], [COL.wax, 'Maestro']]
+    ? [...r.parts.map((p, i) => [HUG_COLS[i % HUG_COLS.length], 'Pieza ' + (i + 1)]), [0x5a6070, 'Base'], ...(r.clips ? [[0xffd400, 'Grapas']] : []), [COL.wax, 'Maestro']]
     : [[COL.b, 'Paredes'], [COL.a, 'Base'], [COL.wax, 'Modelo maestro']];
   $('partsHint').innerHTML = parts.map(([c, t]) => '<i style="background:' + hex(c) + '"></i>' + esc(t)).join(' &nbsp; ');
   $('statWax').innerHTML = 'Cera <b>' + Math.round(vol) + ' ml</b>';
@@ -243,13 +250,15 @@ function exportFiles() {
       files.push({ name: state.file + '_base.stl', data: C.toSTL(r.base) });
       files.push({ name: state.file + '_modelo_maestro.stl', data: C.toSTL(state.base) });
     }
+    if (r.clipPlate) files.push({ name: state.file + '_grapas.stl', data: C.toSTL(r.clipPlate) });
     const hp = hugParams();
     lines.push('Tipo: concha abrazadora (molde de silicona)',
       'Silicona ' + hp.sil + ' mm · concha ' + hp.shell + ' mm · ' + r.parts.length + ' piezas · pestañas ' + hp.flange + ' mm · boca Ø' + hp.pour + ' mm',
       'Silicona necesaria: ' + Math.round(r.silicone / 1000) + ' ml', '',
       'Imprime las piezas de la concha paradas, como salen. PLA sirve: la silicona no se calienta.',
       merged ? 'La base ya trae el modelo maestro pegado en su lugar.' : 'Pega el modelo maestro al centro de la base (dentro del anillo de la ranura).',
-      'Cierra la concha en la ranura de la base, aprieta las pestañas con pinzas, sella las juntas y vierte la silicona por la boca de arriba.');
+      'Cierra la concha en la ranura de la base y aprieta las pestañas con las grapas (' + r.clips + ', imprímelas acostadas como vienen).',
+      'Sella las juntas y vierte la silicona por la boca de arriba.');
   } else {
     for (const p of r.parts) files.push({ name: state.file + '_' + p.name + '.stl', data: C.toSTL(p.geom) });
     lines.push('Tipo: caja para molde de silicona', 'Silicona necesaria: ' + Math.round(r.silicone / 1000) + ' ml', '',
@@ -353,7 +362,7 @@ $('height').addEventListener('change', () => {
   const h = Math.min(400, Math.max(10, num('height'))); $('height').value = h;
   C.scaleToHeight(state.base, h); state.baseVer++; fit(); schedule(0);
 });
-for (const id of ['wall', 'tol', 'funnel', 'wick', 'margin', 'boxWall', 'pedestal', 'pedD', 'tolS', 'hSil', 'hShell', 'hFlange', 'hPour', 'hTol']) $(id).addEventListener('input', () => { savePrefs(); schedule(); });
+for (const id of ['wall', 'tol', 'funnel', 'wick', 'margin', 'boxWall', 'pedestal', 'pedD', 'tolS', 'hSil', 'hShell', 'hFlange', 'hPour', 'hTol', 'hClips', 'hFit']) $(id).addEventListener('input', () => { savePrefs(); schedule(); });
 for (const id of ['hRot', 'hMove']) $(id).addEventListener('input', () => { syncSegs(); savePrefs(); schedule(); });
 $('split').addEventListener('input', () => { $('splitV').textContent = Math.round(num('split') * 100) + ' %'; savePrefs(); schedule(); });
 for (const id of ['explode', 'showCandle', 'showMold']) $(id).addEventListener('input', () => { savePrefs(); show(); });

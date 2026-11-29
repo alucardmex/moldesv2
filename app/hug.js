@@ -5,6 +5,7 @@
 // salen siempre cerradas, sin depender de operaciones booleanas sobre la malla del usuario.
 import * as THREE from 'three';
 import { edgeTable, triTable } from 'three/addons/objects/MarchingCubes.js';
+import { mergeVertices, mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const INF = 1e20;
 
@@ -198,6 +199,44 @@ function sample(sd, g, x, y, z) {
        + w * ((1 - v) * ((1 - u) * at(0, 0, 1) + u * at(1, 0, 1)) + v * ((1 - u) * at(0, 1, 1) + u * at(1, 1, 1)));
 }
 
+// ---------- Grapas a presión ----------
+// Clip en U que se desliza sobre las dos pestañas juntas. Las patas se cierran un poco
+// hacia la punta (apriete) y la boca tiene una entrada abierta para que entre fácil.
+// Perfil en el plano de la cama: las patas flexionan dentro de cada capa (más resistente).
+export function clipGeometry(stack, depth, fit, len = 10) {
+  const a = 2.2, b = 2.6;                    // grosor de patas y del lomo
+  const hb = stack / 2 + 0.1;                // medio hueco en el lomo (holgado)
+  const ht = Math.max(0.6, stack / 2 - fit); // medio hueco en la punta (aprieta)
+  const D = depth, lead = Math.min(1.2, D * 0.25);
+  const pts = [
+    [-(hb + a), -b], [hb + a, -b], [ht + a, D], [ht + 0.9, D], [ht, D - lead],
+    [hb, 0], [-hb, 0], [-ht, D - lead], [-(ht + 0.9), D], [-(ht + a), D]
+  ];
+  const shape = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
+  let g = new THREE.ExtrudeGeometry(shape, { depth: len, bevelEnabled: false, steps: 1 });
+  g.rotateX(-Math.PI / 2);                   // perfil acostado, largo hacia arriba
+  g.deleteAttribute('uv'); g.deleteAttribute('normal');
+  g = mergeVertices(g, 1e-4);
+  g.computeVertexNormals();
+  g.computeBoundingBox();
+  return g;
+}
+
+// Varias grapas acomodadas en una cama (una sola malla con piezas separadas).
+export function clipPlate(clip, count) {
+  const bb = clip.boundingBox, w = bb.max.x - bb.min.x + 4, d = bb.max.z - bb.min.z + 4;
+  const cols = Math.ceil(Math.sqrt(count * d / w));
+  const list = [];
+  for (let i = 0; i < count; i++) {
+    const g = clip.clone();
+    g.translate((i % cols) * w - bb.min.x, -bb.min.y, Math.floor(i / cols) * d - bb.min.z);
+    list.push(g);
+  }
+  const out = mergeGeometries(list, false);
+  out.computeBoundingBox();
+  return out;
+}
+
 /*
  Concha abrazadora.
  p: { sil, shell, pieces (2|3|4), rotate (grados), move (mm), flange (ancho mm, 0 = sin pestañas),
@@ -331,6 +370,28 @@ export function hugShell(geom, key, p) {
   }
   const silicone = sil * h * h * h;
 
+  // Grapas: largo de cada costura (contorno exterior sobre cada medio plano) / separación.
+  let clips = 0, clip = null;
+  const depth = W - 1;
+  if (W >= 5) {
+    const env = s + t;
+    for (let q = 0; q < n; q++) {
+      const [ux, uz] = dirs[q];
+      let len = 0, prev = null;
+      for (let y = Math.max(yBottom, 0); y < oy + ny * h; y += h) {
+        if (sample(sd, g, cx, y, cz) >= env) break;
+        let rho = 0;
+        while (rho < 600 && sample(sd, g, cx + ux * rho, y, cz + uz * rho) < env) rho += h / 2;
+        if (prev) len += Math.hypot(rho - prev[0], y - prev[1]);
+        prev = [rho, y];
+      }
+      if (prev) len += prev[0];
+      clips += Math.max(2, Math.round(len / (p.clipGap || 35)));
+    }
+    if (p.clips > 0) clips = Math.round(p.clips);
+    clip = clipGeometry(2 * fT, depth, p.clipFit != null ? p.clipFit : 0.2);
+  }
+
   const bb = new THREE.Box3();
   for (const pz of pieces) { pz.geom.computeBoundingBox(); bb.union(pz.geom.boundingBox); }
   baseG.computeBoundingBox(); bb.union(baseG.boundingBox);
@@ -338,6 +399,7 @@ export function hugShell(geom, key, p) {
   return {
     parts: pieces, base: baseG, baseTop, silicone, voxel: h,
     outer: { x: sz.x, y: sz.y, z: sz.z },
-    keyR: keys.length ? kr : 0, keys: keys.length
+    keyR: keys.length ? kr : 0, keys: keys.length,
+    clips, clip, clipPlate: clip ? clipPlate(clip, clips) : null
   };
 }

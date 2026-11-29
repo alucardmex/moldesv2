@@ -1,6 +1,15 @@
 // Novedades que se muestran al abrir una versión nueva (la más reciente primero).
 export default [
   {
+    version: '1.2.0',
+    fecha: '2026-11-29',
+    cambios: [
+      'La concha abrazadora ahora genera grapas a presión para cerrar las pestañas.',
+      'Calcula cuántas grapas necesitas según el largo de cada costura (o pon tú el número).',
+      'Puedes ajustar el apriete de las grapas; se exportan juntas en grapas.stl, listas para imprimir.'
+    ]
+  },
+  {
     version: '1.1.0',
     fecha: '2026-11-26',
     cambios: [
